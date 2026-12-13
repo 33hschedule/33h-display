@@ -30,7 +30,6 @@
     display: flex;
     flex-direction: column;
   }
-  /* 頂部標題列 */
   .top-bar {
     display: flex;
     justify-content: space-between;
@@ -50,7 +49,6 @@
     display: flex;
     gap: 18px;
   }
-  /* 主內容網格：左 55% 右 45% */
   .main-grid {
     display: grid;
     grid-template-columns: 55% 43.5%;
@@ -64,7 +62,6 @@
     gap: 12px;
     height: 100%;
   }
-  /* 通用卡片樣式 */
   .card {
     border: 2px solid var(--border-color);
     background-color: var(--card-bg);
@@ -89,7 +86,6 @@
     flex-direction: column;
     justify-content: center;
   }
-  /* 小朋友日程卡片 (各佔一半高度) */
   .kid-card {
     flex: 1;
   }
@@ -107,12 +103,6 @@
   .schedule-item:last-child {
     border-bottom: none;
   }
-  .schedule-time {
-    display: inline-block;
-    min-width: 105px;
-    font-variant-numeric: tabular-nums;
-  }
-  /* 巴士到站時間區塊 */
   .bus-card {
     flex: 1.05;
   }
@@ -148,7 +138,6 @@
     font-weight: 700;
     color: #333;
   }
-  /* 天氣區塊 */
   .weather-card {
     flex: 0.95;
   }
@@ -177,12 +166,6 @@
     font-size: 11px;
     font-weight: 600;
   }
-  .update-tag {
-    font-size: 11px;
-    font-weight: 600;
-    text-align: right;
-    margin-top: 4px;
-  }
 </style>
 </head>
 <body>
@@ -204,7 +187,7 @@
           <span style="font-size:12px; font-weight:600;" id="day-name-1"></span>
         </div>
         <div class="card-body" id="schedule-anon">
-          <!-- 自動載入安安日程 -->
+          <div class="schedule-item">同步日程中...</div>
         </div>
       </div>
 
@@ -214,7 +197,7 @@
           <span style="font-size:12px; font-weight:600;" id="day-name-2"></span>
         </div>
         <div class="card-body" id="schedule-jing">
-          <!-- 自動載入正正日程 -->
+          <div class="schedule-item">同步日程中...</div>
         </div>
       </div>
     </div>
@@ -281,36 +264,15 @@
 
 <script>
   // ==========================================
-  // 1. 固定每週日程設定區 (可自行修改文字)
+  // 1. 讀取 Google Calendar API (請將網址貼在下方雙引號內)
   // ==========================================
-  // 0=星期日, 1=星期一, 2=星期二, 3=星期三, 4=星期四, 5=星期五, 6=星期六
-  const WEEKLY_SCHEDULE = {
-    anon: {
-      1: ["08:00 - 15:30 上學", "16:30 - 17:30 游泳班"],
-      2: ["08:00 - 15:30 上學", "17:00 - 18:00 跆拳道"],
-      3: ["08:00 - 15:30 上學", "16:00 - 17:00 畫畫班"],
-      4: ["08:00 - 15:30 上學", "16:30 - 17:30 鋼琴課"],
-      5: ["08:00 - 15:30 上學", "16:00 - 17:30 英文班"],
-      6: ["10:00 - 11:30 芭蕾舞", "14:00 - 15:30 游水"],
-      0: ["家庭日 / 自由活動"]
-    },
-    jing: {
-      1: ["09:00 - 12:00 幼稚園", "15:30 - 16:30 體能班"],
-      2: ["09:00 - 12:00 幼稚園", "16:00 - 17:00 畫畫班"],
-      3: ["09:00 - 12:00 幼稚園"],
-      4: ["09:00 - 12:00 幼稚園", "15:30 - 16:30 音樂律動"],
-      5: ["09:00 - 12:00 幼稚園"],
-      6: ["10:30 - 11:30 興趣班", "14:00 - 15:30 公園放電"],
-      0: ["家庭日 / 自由活動"]
-    }
-  };
+  const CALENDAR_API_URL = "https://script.google.com/macros/s/AKfycbysNsKS7VLL0dFE7vW0cNiTgKzm3H3NCx7x2dT_jaWB6fbi9E0WDO1S1MyrmdDGlpM/exec";
 
-  function renderSchedule() {
+  async function fetchGoogleCalendar() {
     const now = new Date();
-    const day = now.getDay();
     const dayNames = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-    document.getElementById('day-name-1').innerText = dayNames[day];
-    document.getElementById('day-name-2').innerText = dayNames[day];
+    document.getElementById('day-name-1').innerText = dayNames[now.getDay()];
+    document.getElementById('day-name-2').innerText = dayNames[now.getDay()];
 
     const renderList = (elementId, items) => {
       const container = document.getElementById(elementId);
@@ -321,8 +283,14 @@
       container.innerHTML = items.map(text => `<div class="schedule-item">${text}</div>`).join('');
     };
 
-    renderList('schedule-anon', WEEKLY_SCHEDULE.anon[day]);
-    renderList('schedule-jing', WEEKLY_SCHEDULE.jing[day]);
+    try {
+      const res = await fetch(CALENDAR_API_URL);
+      const data = await res.json();
+      renderList('schedule-anon', data.anon);
+      renderList('schedule-jing', data.jing);
+    } catch (e) {
+      console.error('日曆同步失敗:', e);
+    }
   }
 
   // ==========================================
@@ -344,7 +312,6 @@
     try {
       const res = await fetch('https://data.etabus.gov.hk/v1/transport/kmb/stop');
       const json = await res.json();
-      // 篩選所有名稱包含「海濱花園」的巴士站 ID
       rivieraStopIds = json.data
         .filter(stop => stop.name_tc && stop.name_tc.includes('海濱花園'))
         .map(stop => stop.stop);
@@ -405,21 +372,17 @@
       const res = await fetch('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc');
       const data = await res.json();
 
-      // 尋找荃灣溫度，若無則取香港天文台總部溫度
       const tempList = data.temperature.data;
       const twTemp = tempList.find(t => t.place.includes('荃灣')) || tempList[0];
       document.getElementById('temp-val').innerText = twTemp ? twTemp.value : '--';
 
-      // 相對濕度
       const hum = data.humidity.data[0];
       document.getElementById('hum-val').innerText = hum ? hum.value : '--';
 
-      // 荃灣區雨量
       const rainList = data.rainfall.data;
       const twRain = rainList.find(r => r.place.includes('荃灣'));
       document.getElementById('rain-val').innerText = twRain ? twRain.max.toFixed(1) : '0.0';
 
-      // 紫外線指數
       const uv = data.uvindex && data.uvindex.data && data.uvindex.data[0];
       document.getElementById('uv-val').innerText = uv ? uv.value : '0';
 
@@ -433,14 +396,14 @@
 
   // 初始化執行與定時器
   updateClock();
-  renderSchedule();
+  fetchGoogleCalendar();
   fetchBusETA();
   fetchWeather();
 
-  setInterval(updateClock, 10000);       // 每 10 秒更新時鐘
-  setInterval(renderSchedule, 60000);    // 每分鐘檢查跨日日程
-  setInterval(fetchBusETA, 30000);       // 每 30 秒更新九巴到站
-  setInterval(fetchWeather, 600000);     // 每 10 分鐘更新天文台天氣
+  setInterval(updateClock, 10000);           // 每 10 秒更新時鐘
+  setInterval(fetchGoogleCalendar, 300000);  // 每 5 分鐘同步 Google Calendar
+  setInterval(fetchBusETA, 30000);           // 每 30 秒更新九巴到站
+  setInterval(fetchWeather, 600000);         // 每 10 分鐘更新天文台天氣
 </script>
 </body>
 </html>
