@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>家庭資訊看板</title>
+<style>
+  :root {
+    --bg-color: #e6e6e4;
+    --card-bg: #efefed;
+    --header-bg: #d9d9d6;
+    --ink-color: #1a1a1a;
+    --border-color: #2b2b2b;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, "PingFang HK", "Microsoft JhengHei", sans-serif;
+    color: var(--ink-color);
+  }
+  body {
+    background-color: var(--bg-color);
+    padding: 14px;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  /* 頂部標題列 */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px 12px 12px;
+    border-bottom: 2.5px solid var(--border-color);
+    margin-bottom: 12px;
+  }
+  .title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+  .status-info {
+    font-size: 20px;
+    font-weight: 700;
+    display: flex;
+    gap: 18px;
+  }
+  /* 主內容網格：左 55% 右 45% */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 55% 43.5%;
+    gap: 1.5%;
+    flex: 1;
+    height: calc(100% - 56px);
+  }
+  .left-col, .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+  }
+  /* 通用卡片樣式 */
+  .card {
+    border: 2px solid var(--border-color);
+    background-color: var(--card-bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .card-header {
+    background-color: var(--header-bg);
+    padding: 7px 12px;
+    font-size: 16px;
+    font-weight: 800;
+    border-bottom: 1.5px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card-body {
+    padding: 10px 14px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  /* 小朋友日程卡片 (各佔一半高度) */
+  .kid-card {
+    flex: 1;
+  }
+  .kid-card .card-body {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .schedule-item {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.35;
+    border-bottom: 1px dashed #999;
+    padding-bottom: 6px;
+  }
+  .schedule-item:last-child {
+    border-bottom: none;
+  }
+  .schedule-time {
+    display: inline-block;
+    min-width: 105px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* 巴士到站時間區塊 */
+  .bus-card {
+    flex: 1.05;
+  }
+  .bus-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1.5px solid #bcbcb8;
+  }
+  .bus-row:last-child {
+    border-bottom: none;
+  }
+  .bus-route {
+    font-size: 28px;
+    font-weight: 900;
+    width: 85px;
+  }
+  .bus-dest {
+    font-size: 13px;
+    font-weight: 600;
+    color: #444;
+  }
+  .bus-etas {
+    text-align: right;
+  }
+  .eta-main {
+    font-size: 26px;
+    font-weight: 900;
+  }
+  .eta-next {
+    font-size: 14px;
+    font-weight: 700;
+    color: #333;
+  }
+  /* 天氣區塊 */
+  .weather-card {
+    flex: 0.95;
+  }
+  .weather-top {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .temp-big {
+    font-size: 42px;
+    font-weight: 900;
+  }
+  .weather-details {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    text-align: center;
+    border-top: 1px solid #aaa;
+    padding-top: 8px;
+  }
+  .w-val {
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .w-label {
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .update-tag {
+    font-size: 11px;
+    font-weight: 600;
+    text-align: right;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="title">FAMILY DASHBOARD</div>
+    <div class="status-info">
+      <span id="clock">--:--</span>
+      <span id="date-str">--.--.----</span>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- 左側：兩位小朋友日程 -->
+    <div class="left-col">
+      <div class="card kid-card">
+        <div class="card-header">
+          <span>安安 TODAY SCHEDULE</span>
+          <span style="font-size:12px; font-weight:600;" id="day-name-1"></span>
+        </div>
+        <div class="card-body" id="schedule-anon">
+          <!-- 自動載入安安日程 -->
+        </div>
+      </div>
+
+      <div class="card kid-card">
+        <div class="card-header">
+          <span>正正 TODAY SCHEDULE</span>
+          <span style="font-size:12px; font-weight:600;" id="day-name-2"></span>
+        </div>
+        <div class="card-body" id="schedule-jing">
+          <!-- 自動載入正正日程 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側：九巴到站 + 天氣 -->
+    <div class="right-col">
+      <div class="card bus-card">
+        <div class="card-header">
+          <span>九巴即時到站 · 海濱花園</span>
+          <span style="font-size:11px;" id="bus-updated">更新中...</span>
+        </div>
+        <div class="card-body">
+          <div class="bus-row">
+            <div>
+              <div class="bus-route">238M</div>
+              <div class="bus-dest">往 荃灣站</div>
+            </div>
+            <div class="bus-etas" id="eta-238M">
+              <div class="eta-main">載入中</div>
+            </div>
+          </div>
+          <div class="bus-row">
+            <div>
+              <div class="bus-route">38A</div>
+              <div class="bus-dest">往 美孚</div>
+            </div>
+            <div class="bus-etas" id="eta-38A">
+              <div class="eta-main">載入中</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card weather-card">
+        <div class="card-header">
+          <span>TODAY WEATHER (荃灣區)</span>
+          <span style="font-size:11px;" id="weather-updated">--:--</span>
+        </div>
+        <div class="card-body">
+          <div class="weather-top">
+            <div style="font-size: 36px;">⛅</div>
+            <div>
+              <div class="temp-big"><span id="temp-val">--</span>°C</div>
+            </div>
+          </div>
+          <div class="weather-details">
+            <div>
+              <div class="w-val"><span id="hum-val">--</span>%</div>
+              <div class="w-label">相對濕度</div>
+            </div>
+            <div>
+              <div class="w-val"><span id="rain-val">0.0</span> mm</div>
+              <div class="w-label">荃灣雨量</div>
+            </div>
+            <div>
+              <div class="w-val" id="uv-val">--</div>
+              <div class="w-label">紫外線指數</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ==========================================
+  // 1. 固定每週日程設定區 (可自行修改文字)
+  // ==========================================
+  // 0=星期日, 1=星期一, 2=星期二, 3=星期三, 4=星期四, 5=星期五, 6=星期六
+  const WEEKLY_SCHEDULE = {
+    anon: {
+      1: ["08:00 - 15:30 上學", "16:30 - 17:30 游泳班"],
+      2: ["08:00 - 15:30 上學", "17:00 - 18:00 跆拳道"],
+      3: ["08:00 - 15:30 上學", "16:00 - 17:00 畫畫班"],
+      4: ["08:00 - 15:30 上學", "16:30 - 17:30 鋼琴課"],
+      5: ["08:00 - 15:30 上學", "16:00 - 17:30 英文班"],
+      6: ["10:00 - 11:30 芭蕾舞", "14:00 - 15:30 游水"],
+      0: ["家庭日 / 自由活動"]
+    },
+    jing: {
+      1: ["09:00 - 12:00 幼稚園", "15:30 - 16:30 體能班"],
+      2: ["09:00 - 12:00 幼稚園", "16:00 - 17:00 畫畫班"],
+      3: ["09:00 - 12:00 幼稚園"],
+      4: ["09:00 - 12:00 幼稚園", "15:30 - 16:30 音樂律動"],
+      5: ["09:00 - 12:00 幼稚園"],
+      6: ["10:30 - 11:30 興趣班", "14:00 - 15:30 公園放電"],
+      0: ["家庭日 / 自由活動"]
+    }
+  };
+
+  function renderSchedule() {
+    const now = new Date();
+    const day = now.getDay();
+    const dayNames = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+    document.getElementById('day-name-1').innerText = dayNames[day];
+    document.getElementById('day-name-2').innerText = dayNames[day];
+
+    const renderList = (elementId, items) => {
+      const container = document.getElementById(elementId);
+      if (!items || items.length === 0) {
+        container.innerHTML = '<div class="schedule-item">今日無特別安排</div>';
+        return;
+      }
+      container.innerHTML = items.map(text => `<div class="schedule-item">${text}</div>`).join('');
+    };
+
+    renderList('schedule-anon', WEEKLY_SCHEDULE.anon[day]);
+    renderList('schedule-jing', WEEKLY_SCHEDULE.jing[day]);
+  }
+
+  // ==========================================
+  // 2. 時鐘與日期更新
+  // ==========================================
+  function updateClock() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('clock').innerText = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    document.getElementById('date-str').innerText = `${pad(now.getDate())}.${pad(now.getMonth()+1)}.${now.getFullYear()}`;
+  }
+
+  // ==========================================
+  // 3. 九巴海濱花園 (238M & 38A) 即時到站 API
+  // ==========================================
+  let rivieraStopIds = [];
+
+  async function findRivieraStopIds() {
+    try {
+      const res = await fetch('https://data.etabus.gov.hk/v1/transport/kmb/stop');
+      const json = await res.json();
+      // 篩選所有名稱包含「海濱花園」的巴士站 ID
+      rivieraStopIds = json.data
+        .filter(stop => stop.name_tc && stop.name_tc.includes('海濱花園'))
+        .map(stop => stop.stop);
+    } catch (e) {
+      console.error('獲取巴士站列表失敗:', e);
+    }
+  }
+
+  async function fetchBusETA() {
+    if (rivieraStopIds.length === 0) {
+      await findRivieraStopIds();
+    }
+    const targetRoutes = ['238M', '38A'];
+    const now = new Date();
+
+    for (const route of targetRoutes) {
+      let etas = [];
+      for (const stopId of rivieraStopIds) {
+        try {
+          const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/eta/${stopId}/${route}/1`);
+          const json = await res.json();
+          if (json.data && json.data.length > 0) {
+            json.data.forEach(item => {
+              if (item.eta) {
+                const etaTime = new Date(item.eta);
+                const diffMins = Math.round((etaTime - now) / 60000);
+                if (diffMins >= 0) {
+                  etas.push(diffMins);
+                }
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
+      etas = [...new Set(etas)].sort((a, b) => a - b);
+      const container = document.getElementById(`eta-${route}`);
+      if (etas.length > 0) {
+        const first = etas[0] === 0 ? '即將抵達' : `${etas[0]} 分鐘`;
+        const rest = etas.slice(1, 3).map(m => `${m}分`).join(' · ');
+        container.innerHTML = `
+          <div class="eta-main">${first}</div>
+          <div class="eta-next">${rest ? '下班: ' + rest : '尾班車或暫無下班資料'}</div>
+        `;
+      } else {
+        container.innerHTML = `<div class="eta-main" style="font-size:20px;">暫無班次</div>`;
+      }
+    }
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('bus-updated').innerText = `更新 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+
+  // ==========================================
+  // 4. 香港天文台即時天氣 API (鎖定荃灣數據)
+  // ==========================================
+  async function fetchWeather() {
+    try {
+      const res = await fetch('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc');
+      const data = await res.json();
+
+      // 尋找荃灣溫度，若無則取香港天文台總部溫度
+      const tempList = data.temperature.data;
+      const twTemp = tempList.find(t => t.place.includes('荃灣')) || tempList[0];
+      document.getElementById('temp-val').innerText = twTemp ? twTemp.value : '--';
+
+      // 相對濕度
+      const hum = data.humidity.data[0];
+      document.getElementById('hum-val').innerText = hum ? hum.value : '--';
+
+      // 荃灣區雨量
+      const rainList = data.rainfall.data;
+      const twRain = rainList.find(r => r.place.includes('荃灣'));
+      document.getElementById('rain-val').innerText = twRain ? twRain.max.toFixed(1) : '0.0';
+
+      // 紫外線指數
+      const uv = data.uvindex && data.uvindex.data && data.uvindex.data[0];
+      document.getElementById('uv-val').innerText = uv ? uv.value : '0';
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('weather-updated').innerText = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    } catch (e) {
+      console.error('天氣載入失敗:', e);
+    }
+  }
+
+  // 初始化執行與定時器
+  updateClock();
+  renderSchedule();
+  fetchBusETA();
+  fetchWeather();
+
+  setInterval(updateClock, 10000);       // 每 10 秒更新時鐘
+  setInterval(renderSchedule, 60000);    // 每分鐘檢查跨日日程
+  setInterval(fetchBusETA, 30000);       // 每 30 秒更新九巴到站
+  setInterval(fetchWeather, 600000);     // 每 10 分鐘更新天文台天氣
+</script>
+</body>
+</html>
